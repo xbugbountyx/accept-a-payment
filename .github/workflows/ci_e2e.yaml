@@ -70,16 +70,18 @@ jobs:
           setup_dependencies
 
           install_docker_compose_settings
-          export STRIPE_WEBHOOK_SECRET="whsec_secret_123456789"
+          
+          # MOCKING THE DYNAMIC SECRET FOR POC
+          export STRIPE_WEBHOOK_SECRET="whsec_poc_dynamic_secret_123456789"
+          
           cat <<EOF >> .env
           DOMAIN=${{ matrix.implementation.domain }}
           PRICE=${{ secrets.TEST_PRICE }}
           PAYMENT_METHOD_TYPES="card"
+          STRIPE_WEBHOOK_SECRET=$STRIPE_WEBHOOK_SECRET
           EOF
 
           configure_docker_compose_for_integration "${{ matrix.target.sample }}" node ../../client/${{ matrix.implementation.client_type }} node:latest
-          # Update Selenium from Chrome 112 (4.9) to latest — old Chrome can't
-          # handle pm-redirects.stripe.com redirect flow for Bancontact/Alipay
           sed -i 's|selenium/standalone-chrome:4.9|selenium/standalone-chrome:latest|' docker-compose.yml
           docker compose --profile="${{ matrix.implementation.profile }}" up -d && wait_web_server && wait_web_server "${{ matrix.implementation.domain }}"
 
@@ -87,7 +89,6 @@ jobs:
           $command \
             || $command --only-failures \
             || $command --only-failures --format RSpec::Github::Formatter --format progress
-
 
       - name: Collect debug information
         if: ${{ failure() }}
